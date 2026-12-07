@@ -48,7 +48,6 @@ h1,h2,h3,.o{text-shadow:var(--out)}h1{font-size:clamp(34px,8vw,64px);line-height
 button.slot{cursor:pointer}button.slot .bx{background:#2c3a66}button.slot:hover .bx{background:#29b53a}
 .slot.best .bx{box-shadow:0 0 0 4px #ffe14d,0 0 18px #ffe14d;animation:pulse .7s infinite alternate}@keyframes pulse{to{transform:scale(1.1)}}
 .slot.just .lb b{color:#ffe14d}.sv{font-size:20px;color:#ffe14d;text-shadow:var(--out)}
-.steal{border:2px solid #0b1020;background:#d8283a;border-radius:8px;color:#fff;font-size:12px;padding:0 8px;min-height:40px;cursor:pointer}.steal:disabled{background:#6b7285}
 .msg{text-align:center;text-shadow:var(--out);font-size:20px;min-height:52px}.msg small{display:block;color:#ffe14d;font-size:14px}
 .pow{display:flex;gap:8px;justify-content:center;align-items:stretch}.pow .btn{flex:1;max-width:180px;padding:7px 4px;font-size:15px;line-height:1.15}.pow small{display:block;color:#b9ffbd;font-size:12px}
 .wait{margin:auto;text-align:center;max-width:440px;width:100%;display:grid;gap:14px}.code{font-size:44px;letter-spacing:.16em;color:#ffe14d}
@@ -79,8 +78,7 @@ label{display:grid;gap:5px}input,select{border:2px solid #0b1020;border-radius:1
  .vs{font-size:28px}.slot{min-height:46px;gap:6px}.slot .bx{width:44px;height:44px}.slot .lb b{font-size:13px}.slot .lb small{font-size:11px}
  .ms .slot{flex-direction:row-reverse;text-align:left}.os .slot{flex-direction:row;text-align:right}
  .card{max-height:26vh;max-width:26vh;margin:auto}.idx .card,.prev .card{max-height:none;max-width:none}.card .nm{font-size:16px}.pl b{font-size:26px}.ic{display:none}
- .pow{display:grid;grid-template-columns:repeat(6,1fr)}.pow .btn{grid-column:span 2;max-width:none;font-size:14px;padding:5px 2px}.pow .btn:nth-child(4),.pow .btn:nth-child(5){grid-column:span 3}.msg{font-size:16px;min-height:42px}
- .steal{padding:0 5px;font-size:11px}
+ .pow{display:grid;grid-template-columns:repeat(2,1fr)}.pow .btn{max-width:none;font-size:14px;padding:5px 2px}.msg{font-size:16px;min-height:42px}
  .res{grid-template-columns:1fr;gap:14px;max-width:420px;width:100%;margin:auto}.res .face{height:150px;max-width:200px;width:100%;margin:auto}.res .bars{margin-bottom:8px}.res .mid{order:-1;padding-top:30px}.bars{height:140px}.res .slots{gap:4px}
  .res~.foot{position:sticky;bottom:6px;z-index:3}.foot .btn{flex:1;min-width:0}.hud .money{font-size:20px}
 }

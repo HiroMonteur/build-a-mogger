@@ -10,7 +10,7 @@ const STATS = ['yeux', 'machoire', 'muscles', 'hauteur', 'aura'];
 const RARITIES = ['commun', 'pascommun', 'rare', 'epique', 'legendaire', 'mythique'];
 const DEFAULTS = {
   timer: 20, aiDelay: 15, reward: 100, startMoney: 500,
-  prices: { reveal: 75, best: 50, reroll: 100, swap: 150, shuffle: 60, steal: 300 },
+  prices: { reveal: 75, best: 50, reroll: 100, shuffle: 60 },
   weights: { commun: 40, pascommun: 27, rare: 17, epique: 10, legendaire: 4, mythique: 2 },
 };
 const ROLL_MS = 1900, INTRO_MS = 3500, SHOW_MS = 13500;
@@ -20,7 +20,7 @@ const file = path.join(DATA, 'db.json');
 let db;
 if (fs.existsSync(file)) db = JSON.parse(fs.readFileSync(file, 'utf8')); // un fichier abîmé doit arrêter, pas être écrasé
 else db = { moggers: require('./seed.js'), players: {}, admin: null, settings: {} };
-db.settings = { ...DEFAULTS, ...db.settings, prices: { ...DEFAULTS.prices, ...db.settings.prices }, weights: { ...DEFAULTS.weights, ...db.settings.weights } };
+db.settings = { ...DEFAULTS, ...db.settings, prices: Object.fromEntries(Object.keys(DEFAULTS.prices).map(k => [k, db.settings.prices?.[k] ?? DEFAULTS.prices[k]])), weights: { ...DEFAULTS.weights, ...db.settings.weights } };
 function flush() { const j = JSON.stringify(db); fs.writeFileSync(file + '.tmp', j); fs.renameSync(file + '.tmp', file); gist.saveDb(j); }
 let saveT = null;
 function save() { if (!saveT) saveT = setTimeout(() => { saveT = null; try { flush(); } catch (e) { console.error('Sauvegarde impossible', e); } }, 400); }
@@ -83,7 +83,6 @@ function roomView(r, pid) {
   };
   return { id: r.id, name: r.name, priv: r.priv, code: r.priv ? r.id : null, phase: r.phase, round: r.round, left: Math.max(0, r.ends - now), timer: db.settings.timer, match: r.match,
     elapsed: r.phase === 'showdown' ? now - r.startedAt : 0, me: seat(r.seats[i], true), opp: seat(r.seats[1 - i], false), note: r.note,
-    usedSteal: r.seats[i].stole, usedSwap: r.seats[i].swapped,
     result: open && r.result ? { win: r.result.winner === i, draw: r.result.winner === -1, forfeit: r.result.forfeit, gain: r.phase === 'result' ? r.result.gain[i] : 0 } : null };
 }
 
@@ -94,7 +93,7 @@ const mk = (id, name, priv) => { const r = { id, name, priv, seats: [null, null]
 function at(r, ms, fn) { clearTimeout(r.timer); const q = ++r.seq; r.ends = Date.now() + ms; r.timer = setTimeout(() => { if (r.seq === q) fn(); }, ms); }
 function stop(r) { clearTimeout(r.timer); r.seq++; r.ends = 0; }
 const seatOf = p => ({ ...fresh(), pid: p.id, name: p.name, avatar: p.avatar });
-const fresh = () => ({ card: null, slots: {}, slotRound: {}, locked: false, revealed: false, best: null, stole: false, swapped: false, rematch: false, rollUntil: 0, lastSlot: null });
+const fresh = () => ({ card: null, slots: {}, slotRound: {}, locked: false, revealed: false, best: null, rematch: false, rollUntil: 0, lastSlot: null });
 const BOTS = ['Bot_Mogger', 'Bot_Sigma', 'Bot_Jawline', 'Bot_Chad', 'Bot_Mewing'];
 
 function sit(pid, r) {
@@ -127,7 +126,7 @@ function give(r, s) {
 function nextRound(r) {
   if (r.round >= 5) return showdown(r);
   r.round++; r.phase = 'build'; r.note = null;
-  for (const s of r.seats) { s.locked = s.stole = s.swapped = false; s.lastSlot = null; give(r, s); }
+  for (const s of r.seats) { s.locked = false; s.lastSlot = null; give(r, s); }
   at(r, db.settings.timer * 1000 + ROLL_MS, () => { for (const s of r.seats) if (!s.locked) lock(r, s, rnd(free(s)), true); settle(r); });
   const rd = r.round, m = r.match;
   for (const s of r.seats) if (s.bot) setTimeout(() => {
@@ -206,24 +205,11 @@ const ACT = {
   reveal(p, b, r, s) { turn(r, s); if (s.revealed) return; pay(p, db.settings.prices.reveal); s.revealed = true; send(p.id); },
   best(p, b, r, s) { turn(r, s); if (s.best) return; pay(p, db.settings.prices.best); s.best = bestSlot(s); send(p.id); },
   reroll(p, b, r, s) { turn(r, s); pay(p, db.settings.prices.reroll); give(r, s); extend(r); pushRoom(r); },
-  swap(p, b, r, s, o) {
-    turn(r, s); if (o.locked) throw bad("L'adversaire a déjà verrouillé"); if (o.rollUntil > Date.now()) throw bad('Attends la fin du tirage');
-    if (s.swapped) throw bad('Déjà utilisé cette manche');
-    pay(p, db.settings.prices.swap); s.swapped = true; [s.card, o.card] = [o.card, s.card];
-    for (const x of [s, o]) { x.revealed = false; x.best = null; }
-    r.note = p.name + ' a échangé les moggers !'; pushRoom(r);
-  },
   shuffle(p, b, r, s) {
     turn(r, s); const ks = STATS.filter(k => s.slots[k]); if (ks.length < 2) throw bad('Il faut 2 stats verrouillées');
     pay(p, db.settings.prices.shuffle); const cs = ks.map(k => s.slots[k]), n = 1 + crypto.randomInt(ks.length - 1);
     ks.forEach((k, i) => { s.slots[k] = cs[(i + n) % cs.length]; });
     r.note = p.name + ' a mélangé son build !'; pushRoom(r);
-  },
-  steal(p, b, r, s, o) {
-    turn(r, s); const k = b.slot; if (!STATS.includes(k) || !o.slots[k]) throw bad('Rien à voler'); if (o.slotRound[k] >= r.round) throw bad('Vient juste d\'être verrouillé');
-    if (s.stole) throw bad('Un seul vol par manche');
-    pay(p, db.settings.prices.steal); s.stole = true; [s.card, o.slots[k]] = [o.slots[k], s.card]; s.revealed = false; s.best = null;
-    r.note = p.name + ' a volé ' + s.card.name + ' !'; pushRoom(r);
   },
 };
 function extend(r) { const need = ROLL_MS + 3000; if (r.ends - Date.now() < need) at(r, need, () => { for (const s of r.seats) if (!s.locked) lock(r, s, rnd(free(s))); settle(r); }); }

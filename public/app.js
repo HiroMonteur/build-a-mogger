@@ -18,9 +18,8 @@ function slot(k,s,o={}){
   const pickable=o.mine&&o.can&&!m, just=o.just&&s.lastSlot===k, sub=just?'VERROUILLÉ !':m?esc(m.name):o.mine?'Choisir':'—';
   const val=o.vals&&!m?`<span class="sv">${o.vals[k]}</span>`:'';
   const score=o.score&&m?`<span class="sv">${m.val}</span>`:'';
-  const steal=o.steal&&m&&m.round<o.steal.round?`<button class="steal" data-act="steal" data-slot="${k}" ${o.steal.ok?'':'disabled'} aria-label="Voler ${esc(m.name)}">VOLER</button>`:'';
   const tag=pickable?'button':'div';
-  return `<${tag} class="slot ${o.best===k?'best':''} ${just?'just':''} ${o.cls||''}" style="--c:${c};--d:${o.d||0}px" ${pickable?`data-act="lock" data-slot="${k}"`:''}><span class="lb"><b><span class="ic">${ic} </span>${lb}</b><small>${sub}</small></span>${val}${score}${steal}<span class="bx">${m?pic(m):pickable?'+':''}</span></${tag}>`;
+  return `<${tag} class="slot ${o.best===k?'best':''} ${just?'just':''} ${o.cls||''}" style="--c:${c};--d:${o.d||0}px" ${pickable?`data-act="lock" data-slot="${k}"`:''}><span class="lb"><b><span class="ic">${ic} </span>${lb}</b><small>${sub}</small></span>${val}${score}<span class="bx">${m?pic(m):pickable?'+':''}</span></${tag}>`;
 }
 function bigCard(s,fresh){
   const m=s.card, roll=rolls(s);
@@ -42,9 +41,9 @@ function build(r){
   const same=last.phase==='build'&&last.cardId===me.card.id, fresh=!same||last.rolling;
   const pb=(a,c,t,off)=>`<button class="btn ${c}" data-act="${a}" ${!can||off||M<p[a]?'disabled':''}>${t}<small>${money(p[a])}</small></button>`;
   app.innerHTML=hud()+`<div class="head"><small>MODE PAR DÉFAUT</small><h2>Construis ton Mogger</h2><div class="clock" data-clock></div></div>
-  <div class="arena"><div class="ms slots">${STATS.map(x=>slot(x[0],me,{mine:1,can,just:1,best:me.best,vals:me.cardStats})).join('')}</div><div class="mc">${bigCard(me,fresh)}</div><div class="vs">VS</div><div class="oc">${bigCard(o)}</div><div class="os slots">${STATS.map(x=>slot(x[0],o,{just:1,steal:{round:r.round,ok:can&&!r.usedSteal&&M>=p.steal}})).join('')}</div></div>
+  <div class="arena"><div class="ms slots">${STATS.map(x=>slot(x[0],me,{mine:1,can,just:1,best:me.best,vals:me.cardStats})).join('')}</div><div class="mc">${bigCard(me,fresh)}</div><div class="vs">VS</div><div class="oc">${bigCard(o)}</div><div class="os slots">${STATS.map(x=>slot(x[0],o,{just:1})).join('')}</div></div>
   <div class="msg">${me.locked?"En attente de l'adversaire…":rolling?'Tirage en cours…':'Tu as obtenu '+esc(me.card.name)}<small>Manche ${r.round}/5${r.note?' · '+esc(r.note):''}</small></div>
-  <div class="pow">${pb('reveal','purple','Révéler tout',me.cardStats)}${pb('best','yellow','Voir le meilleur',me.best)}${pb('reroll','green','🎲 Relancer')}${pb('swap','cyan','Échanger',o.locked||r.usedSwap||rolls(o))}${pb('shuffle','blue','Mélanger',n<2)}</div>`;
+  <div class="pow">${pb('reveal','purple','Révéler tout',me.cardStats)}${pb('best','yellow','Voir le meilleur',me.best)}${pb('reroll','green','🎲 Relancer')}${pb('shuffle','blue','Mélanger',n<2)}</div>`;
   if(last.rolling&&!rolling){ const R=me.card.rarity; if(R==='mythique'){banner('MYTHIQUE !!!','#ff3d7f');confetti();jingle([523,659,784,1046]);} else if(R==='legendaire'){banner('LÉGENDAIRE !','#ffc935');confetti(70);jingle([523,659,784]);} else beep(660); }
   if(last.round!==r.round||last.match!==r.match) banner(r.round===5?'Dernier tour !':'Manche '+r.round,r.round===5?'#ff9d9d':'#bfe3ff');
   last={phase:'build',round:r.round,match:r.match,cardId:me.card.id,rolling,oroll:rolls(o)};
@@ -95,13 +94,13 @@ function list(t,h){$('#lTitle').textContent=t;$('#lBody').innerHTML=h;$('#dlgLis
 const UI={
   close(e){e.closest('dialog').close()}, flip(){flip=!flip;render()}, mute(){muted=!muted;localStorage.muted=muted?1:0;render()}, joinDlg(){$('#dlgJoin').showModal()}, profile,
   quick(){const r=S.rooms.find(r=>r.phase==='wait'&&r.n===1)||S.rooms.find(r=>r.phase==='wait'); r?act('sit',{id:r.id}):toast('Toutes les tables sont prises, crée une room')},
-  sit(e){act('sit',{id:e.dataset.id})}, lock(e){beep(520);act('lock',{slot:e.dataset.slot})}, steal(e){act('steal',{slot:e.dataset.slot})},
+  sit(e){act('sit',{id:e.dataset.id})}, lock(e){beep(520);act('lock',{slot:e.dataset.slot})},
   leave(){ if(S.room&&!['wait','result'].includes(S.room.phase)&&!confirm('Quitter maintenant = défaite. Quitter ?'))return; act('leave'); },
   async invite(){const url=location.origin+'/?room='+S.room.id; try{ if(navigator.share)await navigator.share({title:'Build a Mogger',url}); else {await navigator.clipboard.writeText(url);toast('Lien copié !');} }catch(e){ if(e.name!=='AbortError')prompt('Copie ce lien :',url); }},
   async index(){const l=await (await fetch('/api/index')).json(), o=Object.keys(RAR); l.sort((a,b)=>o.indexOf(b.rarity)-o.indexOf(a.rarity)); list('Index',`<div class="idx">${l.map(m=>`<div><div class="card" style="--c:${RAR[m.rarity][1]}">${m.hidden?'<div class="q">?</div>':pic(m)+`<div class="nm">${esc(m.name)}</div>`}</div><div class="rar" style="--c:${RAR[m.rarity][1]};font-size:13px">${RAR[m.rarity][0]}</div>${m.hidden?'':`<div class="mini">${STATS.map(s=>`<span>${s[2]}<br>${m.stats[s[0]]}</span>`).join('')}</div>`}</div>`).join('')}</div>`)},
   async top(){const l=await (await fetch('/api/top')).json(); list('Classement',l.map((p,i)=>`<div class="lrow"><span>#${i+1}</span><span>${p.avatar} ${esc(p.name)}</span><span>${p.wins} V · ${p.losses} D</span></div>`).join('')||'<p>Personne n\'a encore gagné. À toi de jouer !</p>')},
 };
-for(const a of ['create','ai','rematch','reveal','best','reroll','swap','shuffle'])UI[a]=()=>act(a);
+for(const a of ['create','ai','rematch','reveal','best','reroll','shuffle'])UI[a]=()=>act(a);
 addEventListener('click',e=>{const b=e.target.closest('[data-act]'); if(b&&!b.disabled)UI[b.dataset.act](b);});
 let av; function profile(){ $('#pName').value=S.me.name; av=S.me.avatar; drawAv(); $('#dlgProfile').showModal(); }
 function drawAv(){ $('#pAv').innerHTML=avatars.map(a=>`<button type="button" class="${a===av?'on':''}" aria-pressed="${a===av}">${a}</button>`).join(''); }
