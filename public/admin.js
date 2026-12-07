@@ -18,9 +18,33 @@ function draw(){
 const reset=()=>{img=null;src=null;dirty=false}, lose=()=>!dirty||confirm('Modifications non enregistrées. Continuer ?');
 const opts=v=>Object.entries(RAR).map(([k,r])=>`<option value="${k}" ${k===v?'selected':''}>${r[0]}</option>`).join('');
 function moggers(){
-  $('#body').innerHTML=`<div class="cols"><section><div class="filt"><input id="q" type="search" placeholder="Rechercher" aria-label="Rechercher" value="${esc(q)}"><select id="rf" aria-label="Rareté"><option value="">Toutes raretés</option>${opts(rf)}</select></div><div class="row" style="margin-bottom:10px"><button class="btn green" id="new">+ Nouveau mogger</button><span id="cnt"></span></div><div class="list" id="list"></div></section><aside class="panel ed" id="ed"></aside></div>`;
+  $('#body').innerHTML=`<div class="cols"><section><div class="filt"><input id="q" type="search" placeholder="Rechercher" aria-label="Rechercher" value="${esc(q)}"><select id="rf" aria-label="Rareté"><option value="">Toutes raretés</option>${opts(rf)}</select></div><div class="row" style="margin-bottom:10px"><button class="btn green" id="new">+ Nouveau mogger</button><button class="btn sm blue" id="exp">Exporter</button><label class="btn sm purple" style="display:inline-flex;align-items:center">Importer<input type="file" id="imp" accept=".json,application/json" hidden></label><span id="cnt"></span></div><div class="list" id="list"></div></section><aside class="panel ed" id="ed"></aside></div>`;
   $('#q').oninput=e=>{q=e.target.value;items()}; $('#rf').onchange=e=>{rf=e.target.value;items()}; $('#new').onclick=()=>pick(blank());
+  $('#exp').onclick=exportAll; $('#imp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f&&lose())importFile(f)};
   items();editor();
+}
+const dataUrl=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
+// Exporter : un fichier .json avec tous les moggers et leurs photos, à importer sur un autre site
+async function exportAll(){
+  const b=$('#exp'); b.disabled=true;
+  try{
+    const out=[]; for(const m of D.moggers){ let image=null; if(m.img){const r=await fetch(m.img); if(r.ok)image=await dataUrl(await r.blob());} out.push({name:m.name,sub:m.sub,rarity:m.rarity,active:m.active,stats:m.stats,image}); b.textContent=`Export ${out.length}/${D.moggers.length}`; }
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'build-a-mogger',version:1,moggers:out})],{type:'application/json'})); a.download='moggers-build-a-mogger.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    toast(out.length+' moggers exportés');
+  }catch(e){toast('Export impossible : '+e.message)} finally{b.disabled=false;b.textContent='Exporter'}
+}
+async function importFile(f){
+  let l; try{ l=JSON.parse(await f.text()).moggers; if(!Array.isArray(l)||!l.length)throw 0; }catch{ return toast("Ce fichier n'est pas un export de moggers"); }
+  const replace=confirm(`${l.length} moggers dans le fichier.\n\nOK = REMPLACER tous les moggers actuels par ceux du fichier\nAnnuler = les AJOUTER (ceux qui ont déjà le même nom sont ignorés)`);
+  const old=D.moggers.map(m=>m.id), names=new Set(D.moggers.map(m=>m.name.toLowerCase())); let ok=0,skip=0,fail=0;
+  for(const m of [...l].reverse()){ // les nouveaux passent en tête de liste : on part de la fin pour garder l'ordre
+    if(!replace&&names.has(String(m.name).toLowerCase())){skip++;continue}
+    toast(`Import ${ok+skip+fail+1}/${l.length}…`);
+    try{ await api('save',{id:null,name:m.name,sub:m.sub,rarity:m.rarity,active:m.active!==false,stats:m.stats,image:m.image||null}); ok++; }catch{fail++}
+  }
+  if(replace&&ok) for(const id of old){ try{await api('delete',{id})}catch{} }
+  D=await api('list'); cur=blank(); moggers();
+  toast(`${ok} importés${skip?`, ${skip} déjà présents`:''}${fail?`, ${fail} en erreur`:''}${replace&&ok?', anciens supprimés':''}`);
 }
 function items(){
   const l=D.moggers.filter(m=>(!rf||m.rarity===rf)&&m.name.toLowerCase().includes(q.toLowerCase()));
