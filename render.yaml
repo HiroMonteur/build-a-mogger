@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: build-a-mogger
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: node start.js
+    healthCheckPath: /api/moggers
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GIST_ID
+        sync: false
+      - key: GIST_TOKEN
+        sync: false
